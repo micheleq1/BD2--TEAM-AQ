@@ -1,2 +1,2 @@
-# SmartParking
+# SmartParkingBologna
 Progetto Basi Dati II
