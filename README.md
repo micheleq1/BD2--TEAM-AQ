@@ -1,2 +1,2 @@
 # SmartParkingBologna
-Progetto Basi Dati II
+Progetto Basi Dati II - TEAM-AQ
