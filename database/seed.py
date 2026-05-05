@@ -29,21 +29,21 @@ db.parcheggi.insert_many([
         "_id": "P1",
         "nome": "VIII Agosto",
         "posti_totali": 625,
-        "coordinate": "44.500297", "11.345368"
+        "coordinate": ["44.500297", "11.345368"],
         "recensioni": []
     },
     {
         "_id": "P2",
         "nome": "Riva Reno",
         "posti_totali": 470,
-        "coordinate": "44.501153", "11.336062"
+        "coordinate": ["44.501153", "11.336062"],
         "recensioni": []  
     },
     {
         "_id": "P3",
         "nome": "Autostazione",
         "posti_totali": 257,
-        "coordinate": "44.504422", "11.346514"
+        "coordinate": ["44.504422", "11.346514"],
         "recensioni": []
     }
 ])
