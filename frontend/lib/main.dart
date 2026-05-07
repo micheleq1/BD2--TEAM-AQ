@@ -1,41 +1,17 @@
 import 'package:flutter/material.dart';
+import 'home_page.dart'; // 👈 il tuo file
 
 void main() {
-  runApp(const SmartParkingBologna());
+  runApp(const MyApp());
 }
 
-class SmartParkingBologna extends StatelessWidget {
-  const SmartParkingBologna({super.key});
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      theme: 
-        ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.red,
-          )
-        ),
-      home: SmartParkingBolognaHomePage()
-    );
-  }
-}
-
-class SmartParkingBolognaHomePage extends StatefulWidget {
-  const SmartParkingBolognaHomePage({super.key});
-
-  @override
-  State<SmartParkingBolognaHomePage> createState() => _SmartParkingBolognaHomePageState();
-}
-
-class _SmartParkingBolognaHomePageState extends State<SmartParkingBolognaHomePage> {
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Smart Parking Bologna'),
-        backgroundColor:Theme.of(context).colorScheme.primary,
-      ),
+    return const MaterialApp(
+      home: HomePage(),
     );
   }
 }
