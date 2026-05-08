@@ -123,7 +123,7 @@ class _HomePageState extends State<HomePage> {
               child: Text(
                 "Lista parcheggi (prossimo step)",
                 style: TextStyle(color: Colors.grey),
-              ),
+              ),   
             ),
           ),
         ],
