@@ -14,6 +14,8 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
 
   List<Marker> markers = [];
+  Map<String, dynamic>? selectedParcheggio;
+  final MapController mapController = MapController();
 
   @override
   void initState() {
@@ -21,9 +23,10 @@ class _HomePageState extends State<HomePage> {
     loadParcheggi();
   }
 
+  // 🔥 CHIAMATA BACKEND
   Future<void> loadParcheggi() async {
     final response = await http.get(
-      Uri.parse("http://10.0.2.2:8000/ListaParcheggi")
+      Uri.parse("http://10.0.2.2:8000/Disponibilità"),
     );
 
     if (response.statusCode == 200) {
@@ -32,18 +35,36 @@ class _HomePageState extends State<HomePage> {
       List<Marker> loadedMarkers = [];
 
       for (var p in data) {
-        final lat = double.parse(p["coordinate"][0]);
-        final lng = double.parse(p["coordinate"][1]);
+
+        final lat = p["coordinate"][0] is String
+            ? double.parse(p["coordinate"][0])
+            : p["coordinate"][0];
+
+        final lng = p["coordinate"][1] is String
+            ? double.parse(p["coordinate"][1])
+            : p["coordinate"][1];
 
         loadedMarkers.add(
           Marker(
             point: LatLng(lat, lng),
             width: 40,
             height: 40,
-            child: const Icon(
-              Icons.location_on,
-              color: Colors.red,
-              size: 35,
+            child: GestureDetector(
+              onTap: () {
+                // 🔥 zoom + selezione
+                mapController.move(LatLng(lat, lng), 17);
+
+                setState(() {
+                  selectedParcheggio = p;
+                });
+              },
+              child: Icon(
+                Icons.location_on,
+                size: 35,
+                color: p["posti_liberi"] > 0
+                    ? Colors.green
+                    : Colors.red,
+              ),
             ),
           ),
         );
@@ -70,17 +91,38 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
 
-      body: Column(
+      body: Stack(
         children: [
 
-          // 🔥 MAPPA NON FULL SCREEN
-          Expanded(
-            flex: 2,
-            child: Center(
+          // 🔥 MAPPA
+          FlutterMap(
+            mapController: mapController,
+            options: MapOptions(
+              initialCenter: LatLng(44.4949, 11.3426),
+              initialZoom: 14,
+            ),
+            children: [
+              TileLayer(
+                urlTemplate:
+                    "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+                subdomains: ['a', 'b', 'c'],
+                userAgentPackageName: 'smartparkingbologna',
+              ),
+              MarkerLayer(markers: markers),
+            ],
+          ),
+
+          // 🔥 CARD DETTAGLI (SOLO SE SELEZIONATO)
+          if (selectedParcheggio != null)
+            Positioned(
+              bottom: 20,
+              left: 20,
+              right: 20,
               child: Container(
-                margin: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black26,
@@ -88,44 +130,73 @@ class _HomePageState extends State<HomePage> {
                     )
                   ],
                 ),
-                clipBehavior: Clip.hardEdge,
-                child: FlutterMap(
-                  options: MapOptions(
-                    initialCenter: LatLng(44.4949, 11.3426),
-                    initialZoom: 14,
-                    minZoom: 10,
-                    maxZoom: 18,
-
-                    interactionOptions: const InteractionOptions(
-                      flags: InteractiveFlag.all,
-                    ),
-                  ),
-
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    TileLayer(
-                      urlTemplate:
-                          "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-                      subdomains: ['a', 'b', 'c'],
-                      userAgentPackageName: 'smartparkingbologna',
+
+                    // 🔥 TITOLO
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          selectedParcheggio!["parcheggio"],
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+
+                        // ❌ CHIUDI
+                        IconButton(
+                          icon: Icon(Icons.close),
+                          onPressed: () {
+                            setState(() {
+                              selectedParcheggio = null;
+                            });
+                          },
+                        )
+                      ],
                     ),
 
-                    MarkerLayer(markers: markers),
+                    SizedBox(height: 10),
+
+                    Text("Posti liberi: ${selectedParcheggio!["posti_liberi"]}"),
+                    Text("Posti occupati: ${selectedParcheggio!["posti_occupati"]}"),
+
+                    SizedBox(height: 10),
+
+                    Text(
+                      "Occupazione: ${selectedParcheggio!["percentuale_occupazione"]}%",
+                    ),
+
+                    SizedBox(height: 10),
+
+                    LinearProgressIndicator(
+                      value: selectedParcheggio!["percentuale_occupazione"] / 100,
+                    ),
+
+                    SizedBox(height: 15),
+
+                    // 🔥 BOTTONE AZIONE
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          print("Dettagli");
+
+                          // 🔥 QUI puoi:
+                          // - aprire navigazione
+                          // - andare a pagina dettagli
+                          // - salvare preferito
+                        },
+                        child: Text("Dettagli"),
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
-          ),
-
-          // 🔥 SPAZIO SOTTO (puoi usarlo dopo)
-          Expanded(
-            flex: 1,
-            child: Center(
-              child: Text(
-                "Lista parcheggi (prossimo step)",
-                style: TextStyle(color: Colors.grey),
-              ),   
-            ),
-          ),
         ],
       ),
     );

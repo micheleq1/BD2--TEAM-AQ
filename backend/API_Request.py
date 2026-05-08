@@ -409,7 +409,9 @@ async def parcheggi_disponibili():
             risultati.append({
                 "parcheggio": p["nome"],
                 "coordinate": p["coordinate"],
-                "posti_liberi": r["posti_liberi"]
+                "posti_liberi": r["posti_liberi"],
+                "posti_occupati":r["posti_occupati"],
+                "percentuale_occupazione":r["occupazione_percentuale"]
             })
 
     return risultati

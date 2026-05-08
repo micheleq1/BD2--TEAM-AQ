@@ -30,7 +30,7 @@ async def aggiorna_rilevazioni(db):
             "parcheggio": nome,
             "posti_liberi": r.get("posti_liberi"),
             "posti_occupati": r.get("posti_occupati"),
-            "occupazione_percentuale": r.get("occupazione"),
+            "occupazione_percentuale": round(r.get("occupazione"), 2),
             "timestamp": datetime.fromisoformat(r.get("data"))
         }
 
