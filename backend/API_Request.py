@@ -49,6 +49,7 @@ class Parcheggio(ParcheggioBase):
         populate_by_name=True,
         arbitrary_types_allowed=True
     )
+
 # Collection Utenti
 class Ruolo(str, Enum):
     user = "user"
@@ -76,6 +77,7 @@ class Utente(UtenteBase):
         populate_by_name=True,
         arbitrary_types_allowed=True
     )
+
  #Collection Rilevazioni
 class RilevazioneBase(BaseModel):
     id_parcheggio: str
@@ -104,6 +106,11 @@ class Rilevazione(RilevazioneBase):
         populate_by_name=True,
         arbitrary_types_allowed=True
     )
+
+class LoginRequest(BaseModel):
+    email:str
+    password:str
+
 #funzione che rischiama aggiorna_rilevazioni del file API.py
 async def scheduler(db):
     while True:
@@ -206,14 +213,22 @@ async def get_singolo_utente(id: str): # Nome cambiato
     
     utente["_id"] = str(utente["_id"])
     return utente
+
 @app.post("/CreaUtente", response_model=Utente, status_code=201)
 async def create_utente(utente: UtenteCreate):
+
+    # controlla email duplicata
+    esiste = await collection_Utenti.find_one({"email": utente.email})
+    if esiste:
+        raise HTTPException(status_code=400, detail="Email già registrata")
+
     nuovo_dict = utente.model_dump()
+
     result = await collection_Utenti.insert_one(nuovo_dict)
-    
-    # Recuperiamo il documento appena creato
+
     creato = await collection_Utenti.find_one({"_id": result.inserted_id})
     creato["_id"] = str(creato["_id"])
+
     return creato
 
 @app.patch("/UpdateUtente/{id}", response_model=Utente)
@@ -415,3 +430,25 @@ async def parcheggi_disponibili():
             })
 
     return risultati
+
+# --- API: Endpoints Login
+@app.post("/login")
+async def login(data: LoginRequest):
+
+    utente = await collection_Utenti.find_one({
+        "email": data.email,
+        "password": data.password
+    })
+
+    if not utente:
+        raise HTTPException(
+            status_code=401,
+            detail="Email o password errati"
+        )
+
+    utente["_id"] = str(utente["_id"])
+
+    return {
+        "message": "Login riuscito",
+        "utente": utente
+    }
