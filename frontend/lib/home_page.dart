@@ -5,7 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'login.dart';
-
+import 'registrazione.dart';
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -20,72 +20,138 @@ class _HomePageState extends State<HomePage> {
   final MapController mapController = MapController();
 
   bool isLogged = false;
+  TextEditingController searchController = TextEditingController();
 
-  @override
+ @override
   void initState() {
     super.initState();
-    loadParcheggi();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      loadParcheggi();   // ✅ ora è sicuro
+    });
+
     loadLoginStatus();
   }
 
   // 🔐 LOGIN STATUS
   Future<void> loadLoginStatus() async {
+  
     final prefs = await SharedPreferences.getInstance();
     setState(() {
       isLogged = prefs.getBool("isLogged") ?? false;
     });
+    
+    
   }
 
-  // 📍 PARCHEGGI API
-  Future<void> loadParcheggi() async {
+Future<void> loadParcheggi({String? citta}) async {
+  try {
 
-    final response = await http.get(
-      Uri.parse("http://192.168.1.47:5000/Disponibilità"),
+    FocusScope.of(context).unfocus();
+
+    // 🔹 CHIAMATA DISPONIBILITÀ (sempre)
+    final responseDisponibilita = await http.get(
+      Uri.parse("http://10.0.2.2:8000/Disponibilità"),
     );
 
-    if (response.statusCode == 200) {
+    if (responseDisponibilita.statusCode != 200) {
+      throw Exception("Errore disponibilità");
+    }
 
-      final data = json.decode(response.body);
-      List<Marker> loadedMarkers = [];
+    final disponibilita = json.decode(responseDisponibilita.body);
 
-      double parseCoord(dynamic v) =>
-          v is double ? v : double.parse(v.toString());
+    // 🔹 CHIAMATA PARCHEGGI (filtrata o no)
+    final url = citta == null || citta.trim().isEmpty
+        ? "http://10.0.2.2:8000/ListaParcheggi"
+        : "http://10.0.2.2:8000/CercaPerCittà/${Uri.encodeComponent(citta.trim())}";
 
-      for (var p in data) {
+    final responseParcheggi = await http.get(Uri.parse(url));
 
-        final lat = parseCoord(p["coordinate"][0]);
-        final lng = parseCoord(p["coordinate"][1]);
+    if (responseParcheggi.statusCode == 404) {
+      final error = json.decode(responseParcheggi.body);
 
-        loadedMarkers.add(
-          Marker(
-            point: LatLng(lat, lng),
-            width: 45,
-            height: 45,
-            child: GestureDetector(
-              onTap: () {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error["detail"])),
+      );
+      return;
+    }
 
-                // ❌ NO ZOOM
-                setState(() {
-                  selectedParcheggio = p;
-                });
-              },
-              child: Icon(
-                Icons.location_on,
-                size: 38,
-                color: p["posti_liberi"] > 0
-                    ? Colors.green
-                    : Colors.red,
-              ),
+    if (responseParcheggi.statusCode != 200) {
+      throw Exception("Errore parcheggi");
+    }
+
+    final parcheggi = json.decode(responseParcheggi.body);
+
+    List<Marker> loadedMarkers = [];
+
+    double parseCoord(dynamic v) =>
+        v is double ? v : double.parse(v.toString());
+
+    for (var p in parcheggi) {
+
+      final lat = parseCoord(p["coordinate"][0]);
+      final lng = parseCoord(p["coordinate"][1]);
+
+      // 🔥 MATCH con disponibilità
+      final match = disponibilita.firstWhere(
+        (d) => d["parcheggio"] == p["nome"],
+        orElse: () => null,
+      );
+
+      final postiLiberi = match?["posti_liberi"] ?? 0;
+      final postiOccupati = match?["posti_occupati"] ?? 0;
+      final occupazione = match?["percentuale_occupazione"] ?? 0;
+
+      loadedMarkers.add(
+        Marker(
+          point: LatLng(lat, lng),
+          width: 45,
+          height: 45,
+          child: GestureDetector(
+            onTap: () {
+              setState(() {
+                selectedParcheggio = {
+                  "parcheggio": p["nome"],
+                  "posti_liberi": postiLiberi,
+                  "posti_occupati": postiOccupati,
+                  "percentuale_occupazione": occupazione
+                };
+              });
+            },
+            child: Icon(
+              Icons.location_on,
+              size: 38,
+              color: postiLiberi > 0 ? Colors.green : Colors.red,
             ),
           ),
-        );
-      }
-
-      setState(() {
-        markers = loadedMarkers;
-      });
+        ),
+      );
     }
+
+    // 🔥 centra mappa
+    if (parcheggi.isNotEmpty) {
+      final first = parcheggi[0];
+      final lat = parseCoord(first["coordinate"][0]);
+      final lng = parseCoord(first["coordinate"][1]);
+
+      mapController.move(LatLng(lat, lng), 14);
+    }
+
+    setState(() {
+      markers = loadedMarkers;
+      selectedParcheggio = null;
+    });
+
+    searchController.clear();
+
+  } catch (e) {
+    print("ERRORE REALE: $e");
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Errore di connessione")),
+    );
   }
+}
 
   // 🚪 LOGOUT
   Future<void> logout() async {
@@ -95,10 +161,6 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       isLogged = false;
     });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Logout effettuato")),
-    );
   }
 
   // 🎯 INFO BOX
@@ -107,11 +169,11 @@ class _HomePageState extends State<HomePage> {
       children: [
         Icon(icon, color: color, size: 28),
         const SizedBox(height: 5),
-        Text(
-          value,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-        ),
-        Text(label, style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+        Text(value,
+            style: const TextStyle(
+                fontWeight: FontWeight.bold, fontSize: 16)),
+        Text(label,
+            style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
       ],
     );
   }
@@ -120,170 +182,224 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
 
-      // 📌 APPBAR
-      appBar: AppBar(
-        title: const Text("Smart Parking"),
-        actions: [
+appBar: AppBar(
+  title: const Text("Smart Parking"),
+  actions: [
 
-          IconButton(
-            icon: Icon(isLogged ? Icons.logout : Icons.login),
-            onPressed: () async {
+    PopupMenuButton<String>(
+icon: Icon(
+  Icons.person,
+  color: isLogged ? Colors.green : Colors.grey,
+  size: 28,
+),
+      onSelected: (value) async {
 
-              if (isLogged) {
-                await logout();
-              } else {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const LoginPage()),
-                ).then((_) => loadLoginStatus());
-              }
-            },
-          ),
+        if (value == "login") {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const LoginPage()),
+          ).then((_) => loadLoginStatus());
+        }
 
-        ],
-      ),
+        if (value == "register") {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const RegisterPage()),
+          );
+        }
 
-      body: Stack(
+        if (value == "logout") {
+          await logout();
+        }
+
+        if (value == "preferiti") {
+          // 🔥 QUI IN FUTURO CI METTI LA PAGINA PREFERITI
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Pagina preferiti")),
+          );
+        }
+      },
+
+      itemBuilder: (context) {
+
+        if (!isLogged) {
+          return [
+            const PopupMenuItem(
+              value: "login",
+              child: Text("Login"),
+            ),
+            const PopupMenuItem(
+              value: "register",
+              child: Text("Registrati"),
+            ),
+          ];
+        } else {
+          return [
+            const PopupMenuItem(
+              value: "preferiti",
+              child: Text("Preferiti"),
+            ),
+            const PopupMenuItem(
+              value: "logout",
+              child: Text("Logout"),
+            ),
+          ];
+        }
+
+      },
+    ),
+
+  ],
+),
+
+      body: Column(
         children: [
 
-          // 🗺 MAPPA
-          FlutterMap(
-            mapController: mapController,
-            options: const MapOptions(
-              initialCenter: LatLng(44.4949, 11.3426),
-              initialZoom: 14,
-            ),
-            children: [
-              TileLayer(
-                urlTemplate:
-                "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-                subdomains: ['a', 'b', 'c'],
+          // 🔍 SEARCH BAR
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: TextField(
+              controller: searchController,
+              decoration: InputDecoration(
+                hintText: "Cerca città...",
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.send),
+                  onPressed: () {
+                    loadParcheggi(citta: searchController.text);
+                  },
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
-              MarkerLayer(markers: markers),
-            ],
+            ),
           ),
 
-          // 📦 CARD MODERNA
-          if (selectedParcheggio != null)
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: Container(
-                padding: const EdgeInsets.all(20),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(28),
+          // 🗺 MAPPA (METÀ SCHERMO)
+          Expanded(
+            flex: 1,
+            child: FlutterMap(
+              mapController: mapController,
+              options: const MapOptions(
+                initialCenter: LatLng(44.4949, 11.3426),
+                initialZoom: 14,
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate:
+                  "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+                  subdomains: ['a', 'b', 'c'],
+                 
+                ),
+                MarkerLayer(markers: markers),
+              ],
+            ),
+          ),
+
+          // 📦 DETTAGLI (METÀ SCHERMO)
+          Expanded(
+            flex: 1,
+            child: selectedParcheggio == null
+                ? const Center(
+              child: Text(
+                "Seleziona un parcheggio sulla mappa",
+                style: TextStyle(fontSize: 16),
+              ),
+            )
+                : Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+
+                  Text(
+                    selectedParcheggio!["parcheggio"],
+                    style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold),
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black26,
-                      blurRadius: 20,
-                    )
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
 
-                    // HANDLE
-                    Center(
-                      child: Container(
-                        width: 50,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade300,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
+                  const SizedBox(height: 20),
+
+                  Row(
+                    mainAxisAlignment:
+                    MainAxisAlignment.spaceAround,
+                    children: [
+
+                      _infoBox(
+                        Icons.local_parking,
+                        "Liberi",
+                        "${selectedParcheggio!["posti_liberi"]}",
+                        Colors.green,
                       ),
-                    ),
 
-                    const SizedBox(height: 15),
-
-                    // TITLE
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-
-                        Expanded(
-                          child: Text(
-                            selectedParcheggio!["parcheggio"],
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-
-                        IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () {
-                            setState(() {
-                              selectedParcheggio = null;
-                            });
-                          },
-                        ),
-
-                      ],
-                    ),
-
-                    const SizedBox(height: 15),
-
-                    // INFO ROW
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-
-                        _infoBox(
-                          Icons.local_parking,
-                          "Liberi",
-                          "${selectedParcheggio!["posti_liberi"].toInt()}",
-                          Colors.green,
-                        ),
-
-                        _infoBox(
-                          Icons.directions_car,
-                          "Occupati",
-                          "${selectedParcheggio!["posti_occupati"].toInt()}",
-                          Colors.red,
-                        ),
-
-                        _infoBox(
-                          Icons.percent,
-                          "Occupazione",
-                          "${selectedParcheggio!["percentuale_occupazione"]}%",
-                          Colors.blue,
-                        ),
-
-                      ],
-                    ),
-
-                    const SizedBox(height: 15),
-
-                    // PROGRESS BAR
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: LinearProgressIndicator(
-                        minHeight: 10,
-                        value: selectedParcheggio!["percentuale_occupazione"] / 100,
-                        backgroundColor: Colors.grey.shade200,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          selectedParcheggio!["percentuale_occupazione"] > 70
-                              ? Colors.red
-                              : Colors.green,
-                        ),
+                      _infoBox(
+                        Icons.directions_car,
+                        "Occupati",
+                        "${selectedParcheggio!["posti_occupati"]}",
+                        Colors.red,
                       ),
-                    ),
 
-                    const SizedBox(height: 10),
-                  ],
-                ),
+                      _infoBox(
+                        Icons.percent,
+                        "Occupazione",
+                        "${selectedParcheggio!["percentuale_occupazione"].toStringAsFixed(2)}%",
+                        Colors.blue,
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  LinearProgressIndicator(
+                    minHeight: 10,
+                    value:
+                    selectedParcheggio!["percentuale_occupazione"] / 100,
+                    backgroundColor: Colors.grey.shade300,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      selectedParcheggio!["percentuale_occupazione"] > 70
+                          ? Colors.red
+                          : Colors.green,
+                    ),
+                  ),
+                  const SizedBox(height: 25),
+
+SizedBox(
+  width: double.infinity,
+  child: ElevatedButton(
+    style: ElevatedButton.styleFrom(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      backgroundColor: Colors.green,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      elevation: 3,
+    ),
+    onPressed: () {
+      // 🔥 QUI METTERAI LA PAGINA DETTAGLI
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            "Dettagli di ${selectedParcheggio!["parcheggio"]}",
+          ),
+        ),
+      );
+    },
+    child: const Text(
+      "Maggiori dettagli",
+      style: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.bold,
+        color: Colors.white,
+      ),
+    ),
+  ),
+),
+                ],
               ),
             ),
-
+          ),
         ],
       ),
     );
