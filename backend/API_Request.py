@@ -31,6 +31,7 @@ class ParcheggioBase(BaseModel):
     posti_totali: int
     coordinate: List[float]
     recensioni: List[str] = []
+    città: str
 
 class ParcheggioCreate(ParcheggioBase):
     pass
@@ -40,6 +41,7 @@ class ParcheggioUpdate(BaseModel):
     posti_totali: Optional[int] = None
     coordinate: Optional[List[float]] = None
     recensioni: Optional[List[str]] = None
+    città: Optional[str]=None
 
 class Parcheggio(ParcheggioBase):
 
@@ -144,6 +146,24 @@ async def get_singolo_parcheggio(id: str): # Nome cambiato
     
     parcheggio["_id"] = str(parcheggio["_id"])
     return parcheggio
+
+@app.get("/CercaPerCittà/{citta}", response_model=List[Parcheggio])
+async def cerca_per_citta(citta: str):
+
+    parcheggi = []
+
+    async for p in collection_Parcheggi.find({"città": citta}):
+        p["_id"] = str(p["_id"])
+        parcheggi.append(p)
+
+    if not parcheggi:
+        raise HTTPException(
+            status_code=404,
+            detail="Nessun parcheggio disponibile per la città cercata"
+        )
+
+    return parcheggi
+
 
 @app.post("/CreaParcheggio", response_model=Parcheggio, status_code=201)
 async def create_parcheggio(parcheggio: ParcheggioCreate):

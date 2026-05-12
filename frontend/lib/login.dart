@@ -18,15 +18,17 @@ class _LoginPageState extends State<LoginPage> {
   final passwordController = TextEditingController();
 
   Future<void> _login() async {
-
+  try {
     final response = await http.post(
-      Uri.parse("http://192.168.1.47:5000/login"),
+      Uri.parse("http://10.0.2.2:8000/login"),
       headers: {"Content-Type": "application/json"},
       body: jsonEncode({
         "email": emailController.text,
         "password": passwordController.text,
       }),
     );
+
+    final data = json.decode(response.body);
 
     if (response.statusCode == 200) {
 
@@ -39,11 +41,22 @@ class _LoginPageState extends State<LoginPage> {
       );
 
     } else {
+      // 🔥 PRENDE ERRORE DAL SERVER
+      final errorMessage = data["detail"] ?? "Errore sconosciuto";
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Credenziali errate")),
+        SnackBar(content: Text(errorMessage)),
       );
     }
+
+  } catch (e) {
+    print("ERRORE REALE: $e");
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Errore di connessione")),
+    );
   }
+}
 
   @override
   Widget build(BuildContext context) {
