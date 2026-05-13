@@ -13,75 +13,105 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
   Future<void> _login() async {
-  try {
-    final response = await http.post(
-      Uri.parse("http://10.0.2.2:8000/login"),
-      headers: {"Content-Type": "application/json"},
-      body: jsonEncode({
-        "email": emailController.text,
-        "password": passwordController.text,
-      }),
-    );
+    try {
+      final response = await http.post(
+        Uri.parse("http://10.0.2.2:8000/login"),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({
+          "email": emailController.text.trim(),
+          "password": passwordController.text.trim(),
+        }),
+      );
 
-    final data = json.decode(response.body);
+      print("STATUS LOGIN: ${response.statusCode}");
+      print("BODY LOGIN: ${response.body}");
 
-if (response.statusCode == 200) {
-  final prefs = await SharedPreferences.getInstance();
+      Map<String, dynamic>? data;
 
-  await prefs.setBool("isLogged", true);
-  await prefs.setBool("isAdmin", data["admin"] ?? false);
+      try {
+        data = jsonDecode(response.body);
+      } catch (e) {
+        data = null;
+      }
 
-  Navigator.pushReplacement(
-    context,
-    MaterialPageRoute(builder: (_) => const HomePage()),
-  );
-} else {
-      // 🔥 PRENDE ERRORE DAL SERVER
-      final errorMessage = data["detail"] ?? "Errore sconosciuto";
+      if (response.statusCode == 200 && data != null) {
+        final prefs = await SharedPreferences.getInstance();
+
+        await prefs.setBool("isLogged", true);
+        await prefs.setBool("isAdmin", data["admin"] ?? false);
+
+        if (data["utente"] != null) {
+          await prefs.setString("utente", jsonEncode(data["utente"]));
+        }
+
+        if (!mounted) return;
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const HomePage()),
+        );
+      } else {
+        final errorMessage = data?["detail"] ?? "Errore durante il login";
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(errorMessage)),
+        );
+      }
+    } catch (e) {
+      print("ERRORE LOGIN: $e");
+
+      if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(errorMessage)),
+        const SnackBar(content: Text("Errore di connessione")),
       );
     }
-
-  } catch (e) {
-    print("ERRORE REALE: $e");
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Errore di connessione")),
-    );
   }
-}
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Login")),
+      appBar: AppBar(
+        title: const Text("Login"),
+      ),
 
       body: Center(
         child: Card(
           margin: const EdgeInsets.all(20),
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20)),
+            borderRadius: BorderRadius.circular(20),
+          ),
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                const Icon(
+                  Icons.lock,
+                  size: 50,
+                  color: Colors.green,
+                ),
 
-                const Icon(Icons.lock, size: 50, color: Colors.green),
+                TextField(
+                  controller: emailController,
+                  decoration: const InputDecoration(
+                    labelText: "Email",
+                  ),
+                ),
 
-                TextField(controller: emailController,
-                    decoration: const InputDecoration(labelText: "Email")),
-
-                TextField(controller: passwordController,
-                    decoration: const InputDecoration(labelText: "Password"),
-                    obscureText: true),
+                TextField(
+                  controller: passwordController,
+                  decoration: const InputDecoration(
+                    labelText: "Password",
+                  ),
+                  obscureText: true,
+                ),
 
                 const SizedBox(height: 20),
 
@@ -94,7 +124,9 @@ if (response.statusCode == 200) {
                   onPressed: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const RegisterPage()),
+                      MaterialPageRoute(
+                        builder: (_) => const RegisterPage(),
+                      ),
                     );
                   },
                   child: const Text("Registrati"),
