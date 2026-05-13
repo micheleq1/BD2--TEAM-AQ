@@ -287,6 +287,17 @@ async def delete_utente(id: str):
     
     return {"status": "success", "message": "Eliminato correttamente"}
 # --- API Endpoints Rilevazione ---
+@app.get("/ListaRilevazioni", response_model=List[Rilevazione])
+async def get_tutte_rilevazioni():
+    rilevazioni_list = []
+
+    async for document in collection_Rilevazioni.find({}).sort("timestamp", -1):
+        document["_id"] = str(document["_id"])
+        document["id_parcheggio"] = str(document["id_parcheggio"])
+        rilevazioni_list.append(document)
+
+    return rilevazioni_list
+
 @app.post("/CreaRilevazione", response_model=Rilevazione, status_code=201)
 async def create_rilevazione(rilevazione: RilevazioneCreate):
 
@@ -455,6 +466,13 @@ async def parcheggi_disponibili():
 @app.post("/login")
 async def login(data: LoginRequest):
 
+    # 🔥 ADMIN HARDCODED
+    if data.email == "admin" and data.password == "admin":
+        return {
+            "message": "Login admin riuscito",
+            "admin": True
+        }
+
     utente = await collection_Utenti.find_one({
         "email": data.email,
         "password": data.password
@@ -470,5 +488,6 @@ async def login(data: LoginRequest):
 
     return {
         "message": "Login riuscito",
-        "utente": utente
+        "utente": utente,
+        "admin": False
     }

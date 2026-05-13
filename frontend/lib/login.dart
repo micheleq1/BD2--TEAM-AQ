@@ -30,17 +30,17 @@ class _LoginPageState extends State<LoginPage> {
 
     final data = json.decode(response.body);
 
-    if (response.statusCode == 200) {
+if (response.statusCode == 200) {
+  final prefs = await SharedPreferences.getInstance();
 
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool("isLogged", true);
+  await prefs.setBool("isLogged", true);
+  await prefs.setBool("isAdmin", data["admin"] ?? false);
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const HomePage()),
-      );
-
-    } else {
+  Navigator.pushReplacement(
+    context,
+    MaterialPageRoute(builder: (_) => const HomePage()),
+  );
+} else {
       // 🔥 PRENDE ERRORE DAL SERVER
       final errorMessage = data["detail"] ?? "Errore sconosciuto";
 

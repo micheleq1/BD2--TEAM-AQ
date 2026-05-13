@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'login.dart';
 import 'registrazione.dart';
+import 'admin_page.dart';
+
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -18,6 +20,7 @@ class _HomePageState extends State<HomePage> {
   List<Marker> markers = [];
   Map<String, dynamic>? selectedParcheggio;
   final MapController mapController = MapController();
+  bool isAdmin = false;
 
   bool isLogged = false;
   TextEditingController searchController = TextEditingController();
@@ -39,6 +42,7 @@ class _HomePageState extends State<HomePage> {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
       isLogged = prefs.getBool("isLogged") ?? false;
+      isAdmin = prefs.getBool("isAdmin") ?? false;
     });
     
     
@@ -200,6 +204,14 @@ icon: Icon(
             MaterialPageRoute(builder: (_) => const LoginPage()),
           ).then((_) => loadLoginStatus());
         }
+        if (value == "admin") {
+  Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => const AdminPage()),
+  );
+}
+        
+        
 
         if (value == "register") {
           Navigator.push(
@@ -218,35 +230,44 @@ icon: Icon(
             const SnackBar(content: Text("Pagina preferiti")),
           );
         }
+        
       },
 
-      itemBuilder: (context) {
+itemBuilder: (context) {
 
-        if (!isLogged) {
-          return [
-            const PopupMenuItem(
-              value: "login",
-              child: Text("Login"),
-            ),
-            const PopupMenuItem(
-              value: "register",
-              child: Text("Registrati"),
-            ),
-          ];
-        } else {
-          return [
-            const PopupMenuItem(
-              value: "preferiti",
-              child: Text("Preferiti"),
-            ),
-            const PopupMenuItem(
-              value: "logout",
-              child: Text("Logout"),
-            ),
-          ];
-        }
+  if (!isLogged) {
+    return [
+      const PopupMenuItem(
+        value: "login",
+        child: Text("Login"),
+      ),
+      const PopupMenuItem(
+        value: "register",
+        child: Text("Registrati"),
+      ),
+    ];
+  } else {
+    return [
+      // 🔥 ADMIN SOLO SE isAdmin
+      if (isAdmin)
+        const PopupMenuItem(
+          value: "admin",
+          child: Text("Admin"),
+        ),
 
-      },
+      const PopupMenuItem(
+        value: "preferiti",
+        child: Text("Preferiti"),
+      ),
+
+      const PopupMenuItem(
+        value: "logout",
+        child: Text("Logout"),
+      ),
+    ];
+  }
+
+},
     ),
 
   ],
