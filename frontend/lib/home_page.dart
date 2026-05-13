@@ -4,6 +4,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:smartparkingbologna/preferiti.dart';
+import 'package:smartparkingbologna/profilo.dart';
 import 'login.dart';
 import 'registrazione.dart';
 import 'admin_page.dart';
@@ -23,6 +25,7 @@ class _HomePageState extends State<HomePage> {
   bool isAdmin = false;
 
   bool isLogged = false;
+  Map<String, dynamic>? utente;
   TextEditingController searchController = TextEditingController();
 
  @override
@@ -37,16 +40,22 @@ class _HomePageState extends State<HomePage> {
   }
 
   // 🔐 LOGIN STATUS
-  Future<void> loadLoginStatus() async {
-  
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      isLogged = prefs.getBool("isLogged") ?? false;
-      isAdmin = prefs.getBool("isAdmin") ?? false;
-    });
-    
-    
-  }
+Future<void> loadLoginStatus() async {
+  final prefs = await SharedPreferences.getInstance();
+
+  final utenteJson = prefs.getString("utente");
+
+  setState(() {
+    isLogged = prefs.getBool("isLogged") ?? false;
+    isAdmin = prefs.getBool("isAdmin") ?? false;
+
+    if (utenteJson != null) {
+      utente = jsonDecode(utenteJson);
+    } else {
+      utente = null;
+    }
+  });
+}
 
 Future<void> loadParcheggi({String? citta}) async {
   try {
@@ -158,14 +167,16 @@ Future<void> loadParcheggi({String? citta}) async {
 }
 
   // 🚪 LOGOUT
-  Future<void> logout() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.clear();
+Future<void> logout() async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.clear();
 
-    setState(() {
-      isLogged = false;
-    });
-  }
+  setState(() {
+    isLogged = false;
+    isAdmin = false;
+    utente = null;
+  });
+}
 
   // 🎯 INFO BOX
   Widget _infoBox(IconData icon, String label, String value, Color color) {
@@ -225,11 +236,31 @@ icon: Icon(
         }
 
         if (value == "preferiti") {
-          // 🔥 QUI IN FUTURO CI METTI LA PAGINA PREFERITI
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Pagina preferiti")),
+         
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const PreferitiPage()),
           );
         }
+if (value == "profilo") {
+  if (utente == null) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text("Errore: dati utente non disponibili"),
+      ),
+    );
+    return;
+  }
+
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => ProfiloPage(
+        utente: utente!,
+      ),
+    ),
+  ).then((_) => loadLoginStatus());
+}
         
       },
 
@@ -258,6 +289,10 @@ itemBuilder: (context) {
       const PopupMenuItem(
         value: "preferiti",
         child: Text("Preferiti"),
+      ),
+            const PopupMenuItem(
+        value: "profilo",
+        child: Text("Profilo"),
       ),
 
       const PopupMenuItem(
