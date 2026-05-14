@@ -31,7 +31,7 @@ class _AdminPageParcheggiState extends State<AdminPageParcheggi> {
   Future<void> loadParcheggi() async {
   try {
     final response = await http.get(
-      Uri.parse("http://192.168.1.24:5000/ListaParcheggi"),
+      Uri.parse("http://10.0.2.2:8000/ListaParcheggi"),
     );
 
     print("STATUS LOAD: ${response.statusCode}");
@@ -54,7 +54,7 @@ class _AdminPageParcheggiState extends State<AdminPageParcheggi> {
 Future<void> deleteParcheggio(String id) async {
   try {
     final response = await http.delete(
-      Uri.parse("http://192.168.1.24:5000/DeleteParcheggio/$id"),
+      Uri.parse("http://10.0.2.2:8000/DeleteParcheggio/$id"),
     );
 
     print("STATUS DELETE: ${response.statusCode}");
@@ -192,7 +192,7 @@ Future<void> updateParcheggio(String id) async {
               }
 
               final response = await http.patch(
-                Uri.parse("http://192.168.1.24:5000/UpdateParcheggio/$id"),
+                Uri.parse("http://10.0.2.2:8000/UpdateParcheggio/$id"),
                 headers: {"Content-Type": "application/json"},
                 body: jsonEncode(datiDaAggiornare),
               );
@@ -272,7 +272,7 @@ Future<void> createParcheggio() async {
           onPressed: () async {
             try {
               final response = await http.post(
-                Uri.parse("http://192.168.1.24:5000/CreaParcheggio"),
+                Uri.parse("http://10.0.2.2:8000/CreaParcheggio"),
                 headers: {"Content-Type": "application/json"},
                 body: jsonEncode({
                   "nome": nomeController.text.trim(),
