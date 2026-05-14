@@ -32,7 +32,7 @@ class _AdminPageUtentiState extends State<AdminPageUtenti> {
   Future<void> loadUtenti() async {
     try {
       final response = await http.get(
-        Uri.parse("http://10.0.2.2:8000/ListaUtenti"),
+        Uri.parse("http://192.168.1.24:5000/ListaUtenti"),
       );
 
       print("STATUS LOAD UTENTI: ${response.statusCode}");
@@ -67,7 +67,7 @@ class _AdminPageUtentiState extends State<AdminPageUtenti> {
   Future<void> deleteUtente(String id) async {
     try {
       final response = await http.delete(
-        Uri.parse("http://10.0.2.2:8000/DeleteUtente/$id"),
+        Uri.parse("http://192.168.1.24:5000/DeleteUtente/$id"),
       );
 
       print("STATUS DELETE UTENTE: ${response.statusCode}");
