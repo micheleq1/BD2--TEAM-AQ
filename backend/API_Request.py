@@ -229,6 +229,25 @@ async def cerca_per_citta(citta: str):
     return parcheggi
 
 
+@app.post("/parcheggio/{id}/recensione")
+async def aggiungi_recensione(id: str, recensione: str):
+    try:
+        obj_id = ObjectId(id)
+    except:
+        raise HTTPException(status_code=400, detail="ID non valido")
+
+    # Usiamo $push per aggiungere l'elemento all'array esistente
+    updated_doc = await collection_Parcheggi.find_one_and_update(
+        {"_id": obj_id},
+        {"$push": {"recensioni": recensione}},
+        return_document=True
+    )
+
+    if not updated_doc:
+        raise HTTPException(status_code=404, detail="Parcheggio non trovato")
+
+    return serialize_parcheggio(updated_doc)
+
 @app.post("/CreaParcheggio", response_model=Parcheggio, status_code=201)
 async def create_parcheggio(parcheggio: ParcheggioCreate):
     nuovo_dict = parcheggio.model_dump()
@@ -700,7 +719,8 @@ async def stato_attuale():
                 "posti_liberi": r["posti_liberi"],
                 "posti_occupati": r["posti_occupati"],
                 "percentuale_occupazione": r["occupazione_percentuale"],
-                "timestamp": r["timestamp"]
+                "timestamp": r["timestamp"],
+                "coordinate" : r["coordinate"]
             })
 
     return risultati

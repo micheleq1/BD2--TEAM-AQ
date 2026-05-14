@@ -20,7 +20,7 @@ class _RegisterPageState extends State<RegisterPage> {
   Future<void> register() async {
 
     final response = await http.post(
-      Uri.parse("http://10.0.2.2:8000/CreaUtente"),
+      Uri.parse("http://192.168.1.24:5000/CreaUtente"),
       headers: {"Content-Type": "application/json"},
       body: jsonEncode({
         "nome": nome.text,

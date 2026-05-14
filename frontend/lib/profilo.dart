@@ -131,7 +131,7 @@ class _ProfiloPageState extends State<ProfiloPage> {
 
                 final response = await http.patch(
                   Uri.parse(
-                    "http://10.0.2.2:8000/UpdateUtente/${utente["_id"]}",
+                    "http://192.168.1.24:5000/UpdateUtente/${utente["_id"]}",
                   ),
                   headers: {
                     "Content-Type": "application/json",

@@ -32,7 +32,7 @@ class _AdminPageRilevazioniState extends State<AdminPageRilevazioni> {
   Future<void> loadRilevazioni() async {
     try {
       final response = await http.get(
-        Uri.parse("http://10.0.2.2:8000/ListaRilevazioni"),
+        Uri.parse("http://192.168.1.24:5000/ListaRilevazioni"),
       );
 
       print("STATUS LOAD RILEVAZIONI: ${response.statusCode}");
@@ -67,7 +67,7 @@ class _AdminPageRilevazioniState extends State<AdminPageRilevazioni> {
   Future<void> deleteRilevazione(String id) async {
     try {
       final response = await http.delete(
-        Uri.parse("http://10.0.2.2:8000/DeleteRilevazione/$id"),
+        Uri.parse("http://192.168.1.24:5000/DeleteRilevazione/$id"),
       );
 
       print("STATUS DELETE RILEVAZIONE: ${response.statusCode}");
@@ -215,7 +215,7 @@ class _AdminPageRilevazioniState extends State<AdminPageRilevazioni> {
                 }
 
                 final response = await http.patch(
-                  Uri.parse("http://10.0.2.2:8000/UpdateRilevazione/$id"),
+                  Uri.parse("http://192.168.1.24:5000/UpdateRilevazione/$id"),
                   headers: {"Content-Type": "application/json"},
                   body: jsonEncode(datiDaAggiornare),
                 );
