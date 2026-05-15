@@ -68,8 +68,8 @@ class _DettaglioParcheggioState extends State<DettaglioParcheggio> {
     final id = widget.parcheggio['_id']?.toString() ?? widget.parcheggio['id']?.toString();
 
     try {
-      final urlDettagli = "http://192.168.1.24:5000/parcheggio/$id";
-      final urlRilevazione = "http://192.168.1.24:5000/LatestRilevazione/$id";
+      final urlDettagli = "http://10.0.2.2:8000/parcheggio/$id";
+      final urlRilevazione = "http://10.0.2.2:8000/LatestRilevazione/$id";
 
       final responses = await Future.wait([
         http.get(Uri.parse(urlDettagli)),
@@ -105,7 +105,7 @@ class _DettaglioParcheggioState extends State<DettaglioParcheggio> {
 
     final idUtente = utenteLoggato!['_id'];
     final idParcheggio = widget.parcheggio['_id']?.toString() ?? widget.parcheggio['id']?.toString();
-    final url = "http://192.168.1.24:5000/Utente/$idUtente/Preferiti/$idParcheggio";
+    final url = "http://10.0.2.2:8000/Utente/$idUtente/Preferiti/$idParcheggio";
 
     try {
       final response = isFavorite ? await http.delete(Uri.parse(url)) : await http.post(Uri.parse(url));
@@ -151,7 +151,7 @@ class _DettaglioParcheggioState extends State<DettaglioParcheggio> {
       final id = widget.parcheggio['_id']?.toString() ?? widget.parcheggio['id']?.toString();
 
       final response = await http.post(
-        Uri.parse("http://192.168.1.24:5000/parcheggio/$id/recensione?recensione=${Uri.encodeComponent(testoRecensione)}"),
+        Uri.parse("http://10.0.2.2:8000/parcheggio/$id/recensione?recensione=${Uri.encodeComponent(testoRecensione)}"),
       );
 
       if (response.statusCode == 200) {

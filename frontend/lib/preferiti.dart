@@ -53,7 +53,7 @@ class _PreferitiPageState extends State<PreferitiPage> {
       final idUtente = utenteData["_id"];
 
       final response = await http.get(
-        Uri.parse("http://192.168.1.24:5000/Utente/$idUtente/Preferiti"),
+        Uri.parse("http://10.0.2.2:8000/Utente/$idUtente/Preferiti"),
       );
 
       print("STATUS PREFERITI: ${response.statusCode}");
@@ -96,7 +96,7 @@ class _PreferitiPageState extends State<PreferitiPage> {
 
       final response = await http.post(
         Uri.parse(
-          "http://192.168.1.24:5000/Utente/$idUtente/Preferiti/$idParcheggio",
+          "http://10.0.2.2:8000/Utente/$idUtente/Preferiti/$idParcheggio",
         ),
       );
 
@@ -147,7 +147,7 @@ class _PreferitiPageState extends State<PreferitiPage> {
 
       final response = await http.delete(
         Uri.parse(
-          "http://192.168.1.24:5000/Utente/$idUtente/Preferiti/$idParcheggio",
+          "http://10.0.2.2:8000/Utente/$idUtente/Preferiti/$idParcheggio",
         ),
       );
 

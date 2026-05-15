@@ -8,6 +8,8 @@ from datetime import datetime
 from API import aggiorna_rilevazioni
 import asyncio
 from contextlib import asynccontextmanager
+import re
+from pwdlib import PasswordHash
 
 
 @asynccontextmanager
@@ -30,35 +32,56 @@ collection_Utenti = db["utenti"]
 collection_Rilevazioni = db["rilevazioni"]
 
 
+# --- Gestione password hashata ---
+password_hasher = PasswordHash.recommended()
+
+
+def hash_password(password: str) -> str:
+    return password_hasher.hash(password)
+
+
+def verify_password(password_chiara: str, password_hash_salvata: str) -> bool:
+    try:
+        return password_hasher.verify(password_chiara, password_hash_salvata)
+    except Exception:
+        return False
+
+
+# --- Validatori ---
+
+def valida_email(email: str) -> bool:
+    pattern = r"^[^\s@]+@[^\s@]+\.[^\s@]+$"
+    return re.match(pattern, email) is not None
+
+
+def valida_password(password: str) -> bool:
+    if len(password) < 8:
+        return False
+    contiene_lettera = any(c.isalpha() for c in password)
+    contiene_numero = any(c.isdigit() for c in password)
+    return contiene_lettera and contiene_numero
+
+
 # --- Funzioni di conversione ---
 
 def serialize_utente(document: dict) -> dict:
-    """
-    Converte un utente MongoDB in formato JSON.
-    In particolare:
-    - _id da ObjectId a stringa
-    - preferiti da List[ObjectId] a List[str]
-    """
     document = dict(document)
-
     document["_id"] = str(document["_id"])
-
     document.setdefault("ruolo", "user")
     document.setdefault("preferiti", [])
-
     document["preferiti"] = [
         str(preferito) for preferito in document.get("preferiti", [])
     ]
-
+    # Non esporre mai la password (né in chiaro né hashata) al client
+    document.pop("password", None)
+    document.pop("password_hash", None)
     return document
 
 
 def serialize_parcheggio(document: dict) -> dict:
-    """
-    Converte un parcheggio MongoDB in formato JSON.
-    """
     document = dict(document)
     document["_id"] = str(document["_id"])
+    document.setdefault("recensioni", [])
     return document
 
 
@@ -104,15 +127,12 @@ class UtenteBase(BaseModel):
     nome: str
     cognome: str
     email: str
-    password: str
     ruolo: Ruolo = Ruolo.user
-
-    # Nel frontend sono stringhe, nel DB verranno salvati come ObjectId
     preferiti: List[str] = Field(default_factory=list)
 
 
 class UtenteCreate(UtenteBase):
-    pass
+    password: str
 
 
 class UtenteUpdate(BaseModel):
@@ -120,8 +140,6 @@ class UtenteUpdate(BaseModel):
     cognome: Optional[str] = None
     email: Optional[str] = None
     password: Optional[str] = None
-
-    # Arriva dal frontend come List[str], poi viene convertita in List[ObjectId]
     preferiti: Optional[List[str]] = None
 
 
@@ -174,7 +192,7 @@ class LoginRequest(BaseModel):
     password: str
 
 
-# funzione che richiama aggiorna_rilevazioni del file API.py
+# Funzione che richiama aggiorna_rilevazioni del file API.py
 async def scheduler(db):
     while True:
         try:
@@ -191,10 +209,8 @@ async def scheduler(db):
 @app.get("/ListaParcheggi", response_model=List[Parcheggio])
 async def get_tutti_parcheggi():
     parcheggi_list = []
-
     async for document in collection_Parcheggi.find({}):
         parcheggi_list.append(serialize_parcheggio(document))
-
     return parcheggi_list
 
 
@@ -206,7 +222,6 @@ async def get_singolo_parcheggio(id: str):
         raise HTTPException(status_code=400, detail="ID non valido")
 
     parcheggio = await collection_Parcheggi.find_one({"_id": obj_id})
-
     if not parcheggio:
         raise HTTPException(status_code=404, detail="Parcheggio non trovato")
 
@@ -216,7 +231,6 @@ async def get_singolo_parcheggio(id: str):
 @app.get("/CercaPerCittà/{citta}", response_model=List[Parcheggio])
 async def cerca_per_citta(citta: str):
     parcheggi = []
-
     async for p in collection_Parcheggi.find({"città": citta}):
         parcheggi.append(serialize_parcheggio(p))
 
@@ -225,7 +239,6 @@ async def cerca_per_citta(citta: str):
             status_code=404,
             detail="Nessun parcheggio disponibile per la città cercata"
         )
-
     return parcheggi
 
 
@@ -236,7 +249,6 @@ async def aggiungi_recensione(id: str, recensione: str):
     except:
         raise HTTPException(status_code=400, detail="ID non valido")
 
-    # Usiamo $push per aggiungere l'elemento all'array esistente
     updated_doc = await collection_Parcheggi.find_one_and_update(
         {"_id": obj_id},
         {"$push": {"recensioni": recensione}},
@@ -248,14 +260,12 @@ async def aggiungi_recensione(id: str, recensione: str):
 
     return serialize_parcheggio(updated_doc)
 
+
 @app.post("/CreaParcheggio", response_model=Parcheggio, status_code=201)
 async def create_parcheggio(parcheggio: ParcheggioCreate):
     nuovo_dict = parcheggio.model_dump()
-
     result = await collection_Parcheggi.insert_one(nuovo_dict)
-
     creato = await collection_Parcheggi.find_one({"_id": result.inserted_id})
-
     return serialize_parcheggio(creato)
 
 
@@ -267,7 +277,6 @@ async def update_parcheggio(id: str, update_data: ParcheggioUpdate):
         raise HTTPException(status_code=400, detail="ID non valido")
 
     update_dict = update_data.model_dump(exclude_unset=True)
-
     if not update_dict:
         raise HTTPException(status_code=400, detail="Nessun dato fornito")
 
@@ -291,14 +300,10 @@ async def delete_parcheggio(id: str):
         raise HTTPException(status_code=400, detail="ID non valido")
 
     result = await collection_Parcheggi.delete_one({"_id": obj_id})
-
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Parcheggio non trovato")
 
-    return {
-        "status": "success",
-        "message": "Eliminato correttamente"
-    }
+    return {"status": "success", "message": "Eliminato correttamente"}
 
 
 # --- API Endpoints Utente ---
@@ -306,19 +311,15 @@ async def delete_parcheggio(id: str):
 @app.get("/ListaUtenti", response_model=List[Utente])
 async def get_tutti_utenti():
     utenti_list = []
-
     async for document in collection_Utenti.find({}):
         if (
             "nome" not in document or
             "cognome" not in document or
-            "email" not in document or
-            "password" not in document
+            "email" not in document
         ):
             print("Documento utente incompleto ignorato:", document)
             continue
-
         utenti_list.append(serialize_utente(document))
-
     return utenti_list
 
 
@@ -330,7 +331,6 @@ async def get_singolo_utente(id: str):
         raise HTTPException(status_code=400, detail="ID non valido")
 
     utente = await collection_Utenti.find_one({"_id": obj_id})
-
     if not utente:
         raise HTTPException(status_code=404, detail="Utente non trovato")
 
@@ -340,18 +340,39 @@ async def get_singolo_utente(id: str):
 @app.post("/CreaUtente", response_model=Utente, status_code=201)
 async def create_utente(utente: UtenteCreate):
     email_normalizzata = utente.email.strip().lower()
+    password_chiara = utente.password.strip()
 
+    # Validazione formato email
+    if not valida_email(email_normalizzata):
+        raise HTTPException(
+            status_code=400,
+            detail="Formato email non valido"
+        )
+
+    # Validazione robustezza password
+    if not valida_password(password_chiara):
+        raise HTTPException(
+            status_code=400,
+            detail="La password deve contenere almeno 8 caratteri, una lettera e un numero"
+        )
+
+    # Controllo unicità email
     esiste = await collection_Utenti.find_one({"email": email_normalizzata})
-
     if esiste:
-        raise HTTPException(status_code=400, detail="Email già registrata")
+        raise HTTPException(
+            status_code=400,
+            detail="Email già registrata"
+        )
 
     nuovo_dict = utente.model_dump()
     nuovo_dict["email"] = email_normalizzata
 
-    # Converte gli eventuali preferiti da stringhe a ObjectId
-    preferiti_convertiti = []
+    # Sostituisce la password in chiaro con l'hash
+    nuovo_dict.pop("password")
+    nuovo_dict["password_hash"] = hash_password(password_chiara)
 
+    # Converte eventuali preferiti da stringhe a ObjectId
+    preferiti_convertiti = []
     for preferito in nuovo_dict.get("preferiti", []):
         try:
             preferiti_convertiti.append(ObjectId(preferito))
@@ -360,13 +381,10 @@ async def create_utente(utente: UtenteCreate):
                 status_code=400,
                 detail=f"ID parcheggio preferito non valido: {preferito}"
             )
-
     nuovo_dict["preferiti"] = preferiti_convertiti
 
     result = await collection_Utenti.insert_one(nuovo_dict)
-
     creato = await collection_Utenti.find_one({"_id": result.inserted_id})
-
     return serialize_utente(creato)
 
 
@@ -378,28 +396,46 @@ async def update_utente(id: str, update_data: UtenteUpdate):
         raise HTTPException(status_code=400, detail="ID non valido")
 
     update_dict = update_data.model_dump(exclude_unset=True)
-
     if not update_dict:
         raise HTTPException(status_code=400, detail="Nessun dato fornito")
 
+    # Validazione e unicità email se viene aggiornata
     if "email" in update_dict:
         nuova_email = update_dict["email"].strip().lower()
+
+        if not valida_email(nuova_email):
+            raise HTTPException(
+                status_code=400,
+                detail="Formato email non valido"
+            )
 
         esiste = await collection_Utenti.find_one({
             "email": nuova_email,
             "_id": {"$ne": obj_id}
         })
-
         if esiste:
-            raise HTTPException(status_code=400, detail="Email già registrata")
+            raise HTTPException(
+                status_code=400,
+                detail="Email già registrata"
+            )
 
         update_dict["email"] = nuova_email
 
-    # Se aggiorni preferiti tramite UpdateUtente,
-    # li converte da stringhe a ObjectId
+    # Hash della nuova password se viene aggiornata
+    if "password" in update_dict:
+        nuova_password = update_dict.pop("password").strip()
+
+        if not valida_password(nuova_password):
+            raise HTTPException(
+                status_code=400,
+                detail="La password deve contenere almeno 8 caratteri, una lettera e un numero"
+            )
+
+        update_dict["password_hash"] = hash_password(nuova_password)
+
+    # Conversione preferiti da stringhe a ObjectId
     if "preferiti" in update_dict:
         preferiti_convertiti = []
-
         for preferito in update_dict["preferiti"]:
             try:
                 preferiti_convertiti.append(ObjectId(preferito))
@@ -408,12 +444,15 @@ async def update_utente(id: str, update_data: UtenteUpdate):
                     status_code=400,
                     detail=f"ID parcheggio preferito non valido: {preferito}"
                 )
-
         update_dict["preferiti"] = preferiti_convertiti
 
     updated_doc = await collection_Utenti.find_one_and_update(
         {"_id": obj_id},
-        {"$set": update_dict},
+        {
+            "$set": update_dict,
+            # Rimuove l'eventuale vecchio campo password in chiaro
+            "$unset": {"password": ""}
+        },
         return_document=True
     )
 
@@ -431,14 +470,10 @@ async def delete_utente(id: str):
         raise HTTPException(status_code=400, detail="ID non valido")
 
     result = await collection_Utenti.delete_one({"_id": obj_id})
-
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Utente non trovato")
 
-    return {
-        "status": "success",
-        "message": "Eliminato correttamente"
-    }
+    return {"status": "success", "message": "Eliminato correttamente"}
 
 
 # --- API Preferiti Utente ---
@@ -451,17 +486,14 @@ async def get_preferiti_utente(id: str):
         raise HTTPException(status_code=400, detail="ID utente non valido")
 
     utente = await collection_Utenti.find_one({"_id": obj_id_utente})
-
     if not utente:
         raise HTTPException(status_code=404, detail="Utente non trovato")
 
     preferiti = utente.get("preferiti", [])
-
     if not preferiti:
         return []
 
     object_ids_preferiti = []
-
     for preferito in preferiti:
         try:
             if isinstance(preferito, ObjectId):
@@ -475,12 +507,7 @@ async def get_preferiti_utente(id: str):
         return []
 
     parcheggi_preferiti = []
-
-    async for parcheggio in collection_Parcheggi.find({
-        "_id": {
-            "$in": object_ids_preferiti
-        }
-    }):
+    async for parcheggio in collection_Parcheggi.find({"_id": {"$in": object_ids_preferiti}}):
         parcheggi_preferiti.append(serialize_parcheggio(parcheggio))
 
     return parcheggi_preferiti
@@ -499,37 +526,26 @@ async def aggiungi_preferito(id: str, parcheggio_id: str):
         raise HTTPException(status_code=400, detail="ID parcheggio non valido")
 
     utente = await collection_Utenti.find_one({"_id": obj_id_utente})
-
     if not utente:
         raise HTTPException(status_code=404, detail="Utente non trovato")
 
     parcheggio = await collection_Parcheggi.find_one({"_id": obj_id_parcheggio})
-
     if not parcheggio:
         raise HTTPException(status_code=404, detail="Parcheggio non trovato")
 
     # Rimuove eventuale vecchio preferito salvato come stringa
     await collection_Utenti.update_one(
         {"_id": obj_id_utente},
-        {
-            "$pull": {
-                "preferiti": parcheggio_id
-            }
-        }
+        {"$pull": {"preferiti": parcheggio_id}}
     )
 
-    # Salva il preferito come vero ObjectId
+    # Salva il preferito come ObjectId
     await collection_Utenti.update_one(
         {"_id": obj_id_utente},
-        {
-            "$addToSet": {
-                "preferiti": obj_id_parcheggio
-            }
-        }
+        {"$addToSet": {"preferiti": obj_id_parcheggio}}
     )
 
     utente_aggiornato = await collection_Utenti.find_one({"_id": obj_id_utente})
-
     return {
         "status": "success",
         "message": "Parcheggio aggiunto ai preferiti",
@@ -550,27 +566,16 @@ async def rimuovi_preferito(id: str, parcheggio_id: str):
         raise HTTPException(status_code=400, detail="ID parcheggio non valido")
 
     utente = await collection_Utenti.find_one({"_id": obj_id_utente})
-
     if not utente:
         raise HTTPException(status_code=404, detail="Utente non trovato")
 
     # Rimuove sia ObjectId sia eventuale vecchia stringa
     await collection_Utenti.update_one(
         {"_id": obj_id_utente},
-        {
-            "$pull": {
-                "preferiti": {
-                    "$in": [
-                        obj_id_parcheggio,
-                        parcheggio_id
-                    ]
-                }
-            }
-        }
+        {"$pull": {"preferiti": {"$in": [obj_id_parcheggio, parcheggio_id]}}}
     )
 
     utente_aggiornato = await collection_Utenti.find_one({"_id": obj_id_utente})
-
     return {
         "status": "success",
         "message": "Parcheggio rimosso dai preferiti",
@@ -583,12 +588,10 @@ async def rimuovi_preferito(id: str, parcheggio_id: str):
 @app.get("/ListaRilevazioni", response_model=List[Rilevazione])
 async def get_tutte_rilevazioni():
     rilevazioni_list = []
-
     async for document in collection_Rilevazioni.find({}).sort("timestamp", -1):
         document["_id"] = str(document["_id"])
         document["id_parcheggio"] = str(document["id_parcheggio"])
         rilevazioni_list.append(document)
-
     return rilevazioni_list
 
 
@@ -600,7 +603,6 @@ async def create_rilevazione(rilevazione: RilevazioneCreate):
         raise HTTPException(400, "ID parcheggio non valido")
 
     parcheggio_db = await collection_Parcheggi.find_one({"_id": obj_id})
-
     if not parcheggio_db:
         raise HTTPException(404, "Parcheggio non esistente")
 
@@ -609,12 +611,9 @@ async def create_rilevazione(rilevazione: RilevazioneCreate):
     doc["parcheggio"] = parcheggio_db["nome"]
 
     result = await collection_Rilevazioni.insert_one(doc)
-
     creato = await collection_Rilevazioni.find_one({"_id": result.inserted_id})
-
     creato["_id"] = str(creato["_id"])
     creato["id_parcheggio"] = str(creato["id_parcheggio"])
-
     return creato
 
 
@@ -626,7 +625,6 @@ async def update_rilevazione(id: str, update_data: RilevazioneUpdate):
         raise HTTPException(400, "ID non valido")
 
     update_dict = update_data.model_dump(exclude_unset=True)
-
     if not update_dict:
         raise HTTPException(400, "Nessun dato fornito")
 
@@ -637,7 +635,6 @@ async def update_rilevazione(id: str, update_data: RilevazioneUpdate):
             raise HTTPException(400, "ID parcheggio non valido")
 
         parcheggio_db = await collection_Parcheggi.find_one({"_id": nuovo_id})
-
         if not parcheggio_db:
             raise HTTPException(404, "Parcheggio non esistente")
 
@@ -655,7 +652,6 @@ async def update_rilevazione(id: str, update_data: RilevazioneUpdate):
 
     updated_doc["_id"] = str(updated_doc["_id"])
     updated_doc["id_parcheggio"] = str(updated_doc["id_parcheggio"])
-
     return updated_doc
 
 
@@ -667,17 +663,11 @@ async def delete_rilevazione(id: str):
         raise HTTPException(400, "ID non valido")
 
     rilevazione = await collection_Rilevazioni.find_one({"_id": obj_id})
-
     if not rilevazione:
         raise HTTPException(404, "Rilevazione non trovata")
 
     await collection_Rilevazioni.delete_one({"_id": obj_id})
-
-    return {
-        "status": "success",
-        "message": "Rilevazione eliminata",
-        "id": id
-    }
+    return {"status": "success", "message": "Rilevazione eliminata", "id": id}
 
 
 @app.get("/LatestRilevazione/{parcheggio_id}", response_model=Rilevazione)
@@ -697,45 +687,37 @@ async def get_ultima_rilevazione(parcheggio_id: str):
 
     r["_id"] = str(r["_id"])
     r["id_parcheggio"] = str(r["id_parcheggio"])
-
     return r
 
 
 @app.get("/Rilevazioni/StatoAttuale")
 async def stato_attuale():
     risultati = []
-
-    parcheggi = collection_Parcheggi.find({})
-
-    async for p in parcheggi:
+    async for p in collection_Parcheggi.find({}):
         r = await collection_Rilevazioni.find_one(
             {"id_parcheggio": ObjectId(p["_id"])},
             sort=[("timestamp", -1)]
         )
-
         if r:
             risultati.append({
                 "parcheggio": p["nome"],
+                "coordinate": p["coordinate"],
                 "posti_liberi": r["posti_liberi"],
                 "posti_occupati": r["posti_occupati"],
                 "percentuale_occupazione": r["occupazione_percentuale"],
-                "timestamp": r["timestamp"],
-                "coordinate" : r["coordinate"]
+                "timestamp": r["timestamp"]
             })
-
     return risultati
 
 
 @app.get("/Disponibilità")
 async def parcheggi_disponibili():
     risultati = []
-
     async for p in collection_Parcheggi.find({}):
         r = await collection_Rilevazioni.find_one(
             {"id_parcheggio": ObjectId(p["_id"])},
             sort=[("timestamp", -1)]
         )
-
         if r and r["posti_liberi"] > 0:
             risultati.append({
                 "parcheggio": p["nome"],
@@ -744,7 +726,6 @@ async def parcheggi_disponibili():
                 "posti_occupati": r["posti_occupati"],
                 "percentuale_occupazione": r["occupazione_percentuale"]
             })
-
     return risultati
 
 
@@ -754,16 +735,34 @@ async def parcheggi_disponibili():
 async def login(data: LoginRequest):
     email_normalizzata = data.email.strip().lower()
 
-    utente = await collection_Utenti.find_one({
-        "email": email_normalizzata,
-        "password": data.password
-    })
+    utente = await collection_Utenti.find_one({"email": email_normalizzata})
 
     if not utente:
-        raise HTTPException(
-            status_code=401,
-            detail="Email o password errati"
-        )
+        raise HTTPException(status_code=401, detail="Email o password errati")
+
+    password_hash_salvata = utente.get("password_hash")
+
+    if password_hash_salvata:
+        # Percorso normale: confronta con l'hash
+        password_corretta = verify_password(data.password, password_hash_salvata)
+    else:
+        # Compatibilità temporanea: utente vecchio con password in chiaro
+        password_vecchia = utente.get("password", "")
+        password_corretta = password_vecchia == data.password
+
+        if password_corretta:
+            # Migra automaticamente la password in chiaro verso l'hash
+            await collection_Utenti.update_one(
+                {"_id": utente["_id"]},
+                {
+                    "$set": {"password_hash": hash_password(data.password)},
+                    "$unset": {"password": ""}
+                }
+            )
+            utente = await collection_Utenti.find_one({"_id": utente["_id"]})
+
+    if not password_corretta:
+        raise HTTPException(status_code=401, detail="Email o password errati")
 
     utente_pubblico = serialize_utente(utente)
 

@@ -56,15 +56,15 @@ class _HomePageState extends State<HomePage> {
       FocusScope.of(context).unfocus();
 
       final responseDisponibilita = await http.get(
-        Uri.parse("http://192.168.1.24:5000/Disponibilità"),
+        Uri.parse("http://10.0.2.2:8000/Disponibilità"),
       );
 
       if (responseDisponibilita.statusCode != 200) throw Exception("Errore disponibilità");
       final disponibilita = json.decode(responseDisponibilita.body);
 
       final url = citta == null || citta.trim().isEmpty
-          ? "http://192.168.1.24:5000/ListaParcheggi"
-          : "http://192.168.1.24:5000/CercaPerCittà/${Uri.encodeComponent(citta.trim())}";
+          ? "http://10.0.2.2:8000/ListaParcheggi"
+          : "http://10.0.2.2:8000/CercaPerCittà/${Uri.encodeComponent(citta.trim())}";
 
       final responseParcheggi = await http.get(Uri.parse(url));
       if (responseParcheggi.statusCode != 200) throw Exception("Errore parcheggi");
