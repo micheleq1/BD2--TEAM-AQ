@@ -1,14 +1,14 @@
 # SmartParkingBologna
 Progetto Basi Dati II - TEAM-AQ
 Smart Parking Bologna
-1. Introduzione
+1. Introduzione:
 Il progetto Smart Parking Bologna nasce con l’obiettivo di sviluppare un’applicazione mobile in grado di monitorare e gestire la disponibilità dei parcheggi del Comune di Bologna.
 L’applicazione consente agli utenti di consultare i parcheggi disponibili, visualizzare le informazioni principali relative a ciascuna struttura e controllare lo stato aggiornato dei posti liberi e occupati.
 Il sistema è stato progettato secondo un approccio basato su database NoSQL, utilizzando MongoDB per la gestione dei dati, e integra un backend sviluppato con FastAPI per l’esposizione delle API necessarie al funzionamento dell’applicazione.
 È stata inoltre sviluppata un’interfaccia grafica tramite Flutter, che permette agli utenti di interagire con il sistema in modo semplice e intuitivo.
 Il progetto permette di gestire parcheggi, utenti, rilevazioni aggiornate sulla disponibilità dei posti, autenticazione, profilo utente, preferiti, recensioni dei parcheggi e funzionalità amministrative.
 ________________________________________
-2. Obiettivi del progetto
+2. Obiettivi del progetto: 
 L’obiettivo principale del progetto è realizzare un sistema per il monitoraggio della disponibilità dei parcheggi del Comune di Bologna.
 In particolare, il sistema consente di:
 •	consultare l’elenco dei parcheggi disponibili;
@@ -28,7 +28,7 @@ Il progetto risponde inoltre agli obiettivi richiesti dal corso, in quanto preve
 •	possibilità di effettuare operazioni simili a JOIN tramite aggregazioni o interrogazioni combinate tra collection;
 •	sviluppo di un’interfaccia applicativa per l’interazione con il sistema.
 ________________________________________
-3. Tecnologie utilizzate
+3. Tecnologie utilizzate:
 Per la realizzazione del progetto sono state utilizzate le seguenti tecnologie:
 MongoDB
 MongoDB è stato utilizzato come database NoSQL documentale.
@@ -52,7 +52,7 @@ Il frontend dell’applicazione è stato sviluppato con Flutter, framework multi
 HTTP
 La comunicazione tra frontend Flutter e backend FastAPI avviene tramite richieste HTTP, utilizzando il pacchetto http di Flutter.
 ________________________________________
-4. Architettura generale del sistema
+4. Architettura generale del sistema:
 Il sistema è strutturato secondo un’architettura client-server.
 L’applicazione Flutter rappresenta il client, mentre il backend FastAPI rappresenta il server applicativo.
 Il backend comunica con MongoDB, che costituisce il livello di persistenza dei dati.
@@ -67,7 +67,7 @@ Database MongoDB
 Il frontend invia richieste al backend per ottenere, creare, modificare o eliminare dati.
 Il backend riceve le richieste, esegue eventuali controlli di validazione, comunica con MongoDB e restituisce una risposta al frontend.
 ________________________________________
-5. Come installare ed utilizzare
+5. Come installare ed utilizzare:
 Per utilizzare il progetto è necessario avviare prima il database MongoDB, poi il backend FastAPI e infine l’applicazione Flutter.
 CREAZIONE DEL DATABASE SU MONGODB
 Eseguire il file setup.py per la creazione del db e delle collection parcheggi, rilevazioni e utenti.
